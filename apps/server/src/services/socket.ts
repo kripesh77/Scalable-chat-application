@@ -44,8 +44,9 @@ class SocketService {
     });
 
     sub.on("message", (channel, message) => {
+      console.log("new message from redis", message);
       if (channel === "MESSAGES") {
-        io.emit("message", message);
+        io.emit("message", JSON.parse(message));
       }
     });
   }
