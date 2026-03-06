@@ -1,6 +1,42 @@
-# Turborepo starter
+# Scalable chat application
 
-This Turborepo starter is maintained by the Turborepo core team.
+This project is all about the concept of scaling the websocket application
+
+## What is the problem with websocket actually?
+
+The problem with websocket is that it is hard to scale. Meaning, only one server is responsible for handling the connections. This way, if the server goes down, the websocket server also dies.
+
+## what is the solution?
+
+Connect all of our servers to the common server. In our case, it's redis. Redis's pub/sub model helps to publish to the channel and other redis client's can subscribe to that particular channel
+
+```ts
+// publishing a redis channel
+await pub.publish("MESSAGES", JSON.stringify(message));
+
+// subscribing a redis channel
+sub.subscribe("MESSAGES");
+
+//Emitting an event after receiving message from subscribed channel
+sub.on("message", (channel, message) => {
+  if (channel === "MESSAGES") {
+    io.emit("message", message);
+  }
+});
+```
+
+## Application flow
+
+1. One of the client emits an event with some message.
+2. Server publishes the message on a certain channel on redis pub/sub model.
+3. Servers also has subscription to the channel from redis pub/sub model.
+4. After redis receives the message on channel, it forwards that message to the those servers who are subscribed to the pub/sub model.
+5. Servers, after receiving the message from subscribed channel on redis pub/sub, they emit the websocket event to the connected clients.
+6. In this way, we can easily scale the web socket server.
+
+## Scalable pattern diagram
+
+![DIAGRAM](./assets/scalable-PUB_SUB-model-for-websocket.svg)
 
 ## Using this example
 
@@ -18,7 +54,8 @@ This Turborepo includes the following packages/apps:
 
 - `docs`: a [Next.js](https://nextjs.org/) app
 - `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
+- `server`: a [Node.js](https:nodejs.org) app
+- `@repo/ui`: a stub React component library shared by both `web`, `docs` and `server` applications
 - `@repo/eslint-config`: `eslint` configurations (includes `eslint-config-next` and `eslint-config-prettier`)
 - `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
 
