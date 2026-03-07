@@ -20,9 +20,9 @@ The message flow is as follows:
 
 1.  A user sends a message via a WebSocket connection to one of the servers.
 2.  The server publishes the message to a Redis channel.
-3.  All other servers are subscribed to this Redis channel and receive the message.
-4.  Each server then broadcasts the message to all the users connected to it.
-5.  The original server that received the message also produces it to a Kafka topic.
+3.  The server that received the message also produces it to a Kafka topic simultaneously. In this way, data duplication issue is resolved.
+4.  All other servers are subscribed to this Redis channel and receive the message.
+5.  Each server then broadcasts the message to all the users connected to it.
 6.  A dedicated Kafka consumer process reads messages from the topic and saves them to the PostgreSQL database.
 
 This architecture ensures that the application is both horizontally scalable and can handle a large volume of messages without overwhelming the database.

@@ -40,8 +40,27 @@ class SocketService {
 
       socket.on("event:message", async ({ message }: { message: string }) => {
         console.log("Message received:", message);
+
         // publishing this message to redis
-        await pub.publish("MESSAGES", JSON.stringify(message));
+        // while publishing to the redis, simultaneously producing message for the kafka as well for the message to be stored in DB
+        /* directly writing messages in the database is bad because it won't scale well due to low throughput of databases
+        Imagine, we've 1000 messages per second. If all messages are written with individual write operation, our database will die
+        await prisma.message.create({
+          data: {
+            text: typeof parsed === "string" ? parsed : JSON.stringify(parsed),
+            },
+            });
+            
+            To solve this problem, we should first produce the messages in kafka as it has high throughput
+            And then we create a consumer node js process that will gracefully insert all the messages to the database
+            
+            So, from our node.js servers, we first produce the message received from redis to kafka */
+
+        await Promise.all([
+          pub.publish("MESSAGES", JSON.stringify(message)),
+          produceMessage(message),
+        ]);
+        console.log("Message produced to kafka broker");
       });
     });
 
@@ -50,21 +69,6 @@ class SocketService {
       if (channel === "MESSAGES") {
         const parsed = JSON.parse(message);
         io.emit("message", parsed);
-
-        // directly writing messages in the database is bad because it won't scale well due to low throughput of databases
-        // Imagine, we've 1000 messages per second. If all messages are written with individual write operation, our database will die
-        // await prisma.message.create({
-        //   data: {
-        //     text: typeof parsed === "string" ? parsed : JSON.stringify(parsed),
-        //   },
-        // });
-
-        // To solve this problem, we should first produce the messages in kafka as it has high throughput
-        // And then we create a consumer node js process that will gracefully insert all the messages to the database
-
-        // So, from our node.js servers, we first produce the message received from redis to kafka
-        await produceMessage(message);
-        console.log("Message produced to kafka broker");
       }
     });
   }
