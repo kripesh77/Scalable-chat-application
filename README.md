@@ -2,6 +2,10 @@
 
 This project is a scalable chat application that demonstrates how to handle many WebSocket connections and persist messages efficiently using Kafka and PostgreSQL.
 
+### Diagram
+
+![Scalable Pub/Sub WebSocket Architecture](./assets/scalable-PUB_SUB-model-for-websocket.svg)
+
 ### The Problem with Simple WebSockets
 
 A single server handling all WebSocket connections is a single point of failure. If that server goes down, the whole chat system stops working. Also, one server can only handle few connections at once. Also, directly writing messages to a database from the chat server can also become a bottleneck to DB under heavy load.
