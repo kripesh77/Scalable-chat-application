@@ -1,6 +1,7 @@
 import { Server } from "socket.io";
 import Redis from "ioredis";
 import dotenv from "dotenv";
+import { prisma } from "./prisma.js";
 dotenv.config();
 
 const { host, redis_port, password } = process.env;
@@ -43,10 +44,16 @@ class SocketService {
       });
     });
 
-    sub.on("message", (channel, message) => {
+    sub.on("message", async (channel: string, message: string) => {
       console.log("new message from redis", message);
       if (channel === "MESSAGES") {
-        io.emit("message", JSON.parse(message));
+        const parsed = JSON.parse(message);
+        io.emit("message", parsed);
+        await prisma.message.create({
+          data: {
+            text: typeof parsed === "string" ? parsed : JSON.stringify(parsed),
+          },
+        });
       }
     });
   }
