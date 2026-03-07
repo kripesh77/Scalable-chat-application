@@ -1,9 +1,12 @@
 import http from "http";
 import SocketService from "./services/socket.js";
+import { startMessageConsumer } from "./services/kafka.js";
 import dotenv from "dotenv";
 dotenv.config();
 
 async function init() {
+  startMessageConsumer();
+
   const socketService = new SocketService();
 
   const httpServer = http.createServer();

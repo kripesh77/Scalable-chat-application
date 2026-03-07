@@ -2,15 +2,16 @@ import { Server } from "socket.io";
 import Redis from "ioredis";
 import dotenv from "dotenv";
 import { prisma } from "./prisma.js";
+import { produceMessage } from "./kafka.js";
 dotenv.config();
 
-const { host, redis_port, password } = process.env;
+const { redis_host, redis_port, redis_password } = process.env;
 
 const connectionConfig = {
-  host,
+  host: redis_host,
   port: Number(redis_port),
   username: "default",
-  password,
+  password: redis_password,
 };
 
 const pub = new Redis.default(connectionConfig);
@@ -49,11 +50,21 @@ class SocketService {
       if (channel === "MESSAGES") {
         const parsed = JSON.parse(message);
         io.emit("message", parsed);
-        await prisma.message.create({
-          data: {
-            text: typeof parsed === "string" ? parsed : JSON.stringify(parsed),
-          },
-        });
+
+        // directly writing messages in the database is bad because it won't scale well due to low throughput of databases
+        // Imagine, we've 1000 messages per second. If all messages are written with individual write operation, our database will die
+        // await prisma.message.create({
+        //   data: {
+        //     text: typeof parsed === "string" ? parsed : JSON.stringify(parsed),
+        //   },
+        // });
+
+        // To solve this problem, we should first produce the messages in kafka as it has high throughput
+        // And then we create a consumer node js process that will gracefully insert all the messages to the database
+
+        // So, from our node.js servers, we first produce the message received from redis to kafka
+        await produceMessage(message);
+        console.log("Message produced to kafka broker");
       }
     });
   }

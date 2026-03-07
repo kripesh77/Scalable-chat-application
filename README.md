@@ -1,103 +1,70 @@
-# Scalable chat application
+# Scalable Chat Application
 
-This project is all about the concept of scaling the websocket application
+This project is a scalable chat application that demonstrates how to handle many WebSocket connections and persist messages efficiently using Kafka and PostgreSQL.
 
-## What is the problem with websocket actually?
+### The Problem with Simple WebSockets
 
-The problem with websocket is that it is hard to scale. Meaning, only one server is responsible for handling the connections. This way, if the server goes down, the websocket server also dies.
+A single server handling all WebSocket connections is a single point of failure. If that server goes down, the whole chat system stops working. Also, one server can only handle few connections at once. Also, directly writing messages to a database from the chat server can also become a bottleneck to DB under heavy load.
 
-## what is the solution?
+### How To Solves It ?
 
-Connect all of our servers to the common server. In our case, it's redis. Redis's pub/sub model helps to publish to the channel and other redis client's can subscribe to that particular channel
+This application uses following technologies to create a scalable chat system:
 
-```ts
-// publishing a redis channel
-await pub.publish("MESSAGES", JSON.stringify(message));
+- **Redis Pub/Sub:** For real-time message broadcasting across multiple server instances. This allows us to run many servers in parallel.
+- **Kafka:** As a message broker to handle high throughput of messages. Instead of writing to the database directly, our servers produce messages to a Kafka topic.
+- **PostgreSQL:** A separate consumer service reads messages from Kafka and saves them to a PostgreSQL database. This decouples the database from the main application and allows for more robust message persistence.
 
-// subscribing a redis channel
-sub.subscribe("MESSAGES");
+### Architecture
 
-//Emitting an event after receiving message from subscribed channel
-sub.on("message", (channel, message) => {
-  if (channel === "MESSAGES") {
-    io.emit("message", message);
-  }
-});
-```
+The message flow is as follows:
 
-## Application flow
+1.  A user sends a message via a WebSocket connection to one of the servers.
+2.  The server publishes the message to a Redis channel.
+3.  All other servers are subscribed to this Redis channel and receive the message.
+4.  Each server then broadcasts the message to all the users connected to it.
+5.  The original server that received the message also produces it to a Kafka topic.
+6.  A dedicated Kafka consumer process reads messages from the topic and saves them to the PostgreSQL database.
 
-1. One of the client emits an event with some message.
-2. Server publishes the message on a certain channel on redis pub/sub model.
-3. Servers also has subscription to the channel from redis pub/sub model.
-4. After redis receives the message on channel, it forwards that message to the those servers who are subscribed to the pub/sub model.
-5. Servers, after receiving the message from subscribed channel on redis pub/sub, they emit the websocket event to the connected clients.
-6. In this way, we can easily scale the web socket server.
+This architecture ensures that the application is both horizontally scalable and can handle a large volume of messages without overwhelming the database.
 
-## Scalable pattern diagram
+### Project Structure
 
-![DIAGRAM](./assets/scalable-PUB_SUB-model-for-websocket.svg)
+This is a monorepo using Turborepo. It contains a few different parts:
 
-## Using this example
+- `apps/web`: The frontend of the chat application, built with Next.js.
+- `apps/server`: The backend server, built with Node.js. It handles WebSocket connections, communicates with Redis for pub/sub, and produces messages to Kafka.
+- `packages/ui`: Shared React components used in the web app.
+- `packages/eslint-config`: Shared ESLint configurations.
+- `packages/typescript-config`: Shared TypeScript configurations.
 
-Run the following command:
+### How to Get Started
 
-```sh
-npx create-turbo@latest
-```
+To get the project running, you need to have Node.js and yarn installed.
 
-## What's inside?
+1.  **Install dependencies:**
 
-This Turborepo includes the following packages/apps:
+    ```sh
+    yarn install
+    ```
 
-### Apps and Packages
+2.  **Set up environment variables:**
 
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `server`: a [Node.js](https:nodejs.org) app
-- `@repo/ui`: a stub React component library shared by both `web`, `docs` and `server` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `eslint-config-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
+    There is an `example.env` file in `apps/server`. Copy it to a new file named `.env` in the same directory and fill in the necessary values for your Redis, Kafka, and PostgreSQL connections.
 
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
+3.  **Run the development servers:**
 
-### Utilities
+    This command will start both the `web` and `server` applications.
 
-This Turborepo has some additional tools already setup for you:
+    ```sh
+    yarn dev
+    ```
 
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
+### Available Scripts
 
-### Build
-
-To build all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo build
-```
-
-Without global `turbo`, use your package manager:
-
-```sh
-cd my-turborepo
-npx turbo build
-yarn dlx turbo build
-pnpm exec turbo build
-```
-
-You can build a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo build --filter=docs
-```
-
-Without global `turbo`:
+- `yarn dev`: Starts the development servers for all applications.
+- `yarn build`: Builds all applications for production.
+- `yarn lint`: Lints all the code in the repository.
+- `yarn clean`: Deletes `node_modules` and build outputs from all packages.
 
 ```sh
 npx turbo build --filter=docs

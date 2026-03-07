@@ -3,5 +3,6 @@ node_modules
 .env
 
 /src/generated/prisma
-ca.pem
+/prisma/ca.pem
 !example.ca.pem
+kafka_credentials
